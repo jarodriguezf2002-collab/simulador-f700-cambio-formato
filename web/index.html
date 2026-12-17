@@ -70,6 +70,17 @@ td{background:#1f2938;padding:5px 8px}
 #touch .tb{position:absolute;pointer-events:auto;width:64px;height:64px;border-radius:50%;background:rgba(10,16,26,.72);border:2px solid rgba(255,255,255,.35);color:#fff;font:700 15px Barlow,sans-serif;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
 #stick{position:absolute;width:110px;height:110px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(10,16,26,.35);display:none}
 #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.5)}
+#ov{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,.62);padding:16px}
+#ovc{width:min(620px,100%);max-height:100%;overflow:auto;background:#121a26;border:1px solid var(--line);border-top:6px solid var(--ok);border-radius:12px;padding:24px 26px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+#ovc.pause{border-top-color:#4d8fd6}
+#ovc h2{margin:0 0 4px;font-size:clamp(26px,4vw,36px);line-height:1.1;font-weight:800}
+#ovs{color:var(--muted);margin-bottom:16px}
+#ovt{font-size:clamp(44px,8vw,64px);font-weight:800;line-height:1;color:var(--ok);margin:6px 0 4px;font-variant-numeric:tabular-nums}
+#ovr{font-size:15px;line-height:1.6;margin-bottom:18px}
+#ovb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ovb .btn{font-size:16px;padding:12px}
+@media(max-width:520px){#ovb{grid-template-columns:1fr}}
+#mbtn{position:fixed;right:14px;bottom:14px;z-index:12;font-size:14px;padding:8px 14px;min-height:40px;display:none}
 #loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0b1019;font-size:20px}
 @media(max-height:720px){.box{font-size:12px;line-height:1.3!important;padding:6px 10px}#help{display:none!important}#stage{font-size:17px}#prompt{font-size:14px;bottom:12px}}
 @media(prefers-reduced-motion:reduce){.btn{transition:none}}
@@ -117,6 +128,18 @@ td{background:#1f2938;padding:5px 8px}
   </div>
 </div></div>
 
+<div id="ov"><div id="ovc">
+  <h2 id="ovh"></h2><div id="ovs"></div>
+  <div id="ovt"></div>
+  <div id="ovr"></div>
+  <div id="ovb">
+    <button class="btn g" id="oCont">Seguir viendo la máquina</button>
+    <button class="btn bl" id="oTour">Ver recorrido de los estuches</button>
+    <button class="btn r" id="oRep">Repetir cambio de formato</button>
+    <button class="btn gr" id="oMenu">Volver al menú</button>
+  </div>
+</div></div>
+<button class="btn gr" id="mbtn">MENÚ (M)</button>
 <div id="menu">
   <h1>Cambio de Formato Fase 2 TPM</h1>
   <div class="sub">MultiPack · Fardellatrice F 700</div>
@@ -922,7 +945,7 @@ class Machine {
     if (this.checkReady().length > 0) { toast('Arranque bloqueado: revise las condiciones en el HMI.'); return; }
     this.Running = true; co.start(this.production(), 'runner');
     toast('Máquina en marcha: ' + this.recipe.Name);
-    if (this.recipe !== ALL[0] && this.completedTime < 0 && !this.MenuOpen) this.completedTime = now - this.startTime;
+    if (this.recipe !== ALL[0] && this.completedTime < 0 && !this.MenuOpen) { this.completedTime = now - this.startTime; this.endPending = 1.2; }
   }
   stopMachine() {
     if (!this.Running) return;
@@ -1103,7 +1126,7 @@ const input = {
   release() { if (document.pointerLockElement) document.exitPointerLock(); },
   endFrame() { this.down.clear(); this.mdx = this.mdy = 0; this.scroll = 0; }
 };
-const keyMap = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'run', ShiftRight: 'run', KeyE: 'use', KeyR: 'inc', KeyF: 'dec', KeyH: 'help', Tab: 'tab', KeyV: 'tour', Escape: 'esc' };
+const keyMap = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'run', ShiftRight: 'run', KeyE: 'use', KeyR: 'inc', KeyF: 'dec', KeyH: 'help', Tab: 'tab', KeyV: 'tour', KeyM: 'menu', Escape: 'esc' };
 addEventListener('keydown', e => {
   const k = keyMap[e.code]; if (!k) return;
   if (k === 'tab' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -1202,7 +1225,8 @@ const player = {
   },
   update() {
     const m = mach;
-    if (m.TourOn || m.MenuOpen || m.HmiOpen) { m.hoverPrompt = null; this.marker.visible = false; if (m.HmiOpen && input.pressed('esc')) m.closeHMI(); return; }
+    if (input.pressed('menu') && !m.MenuOpen && !m.TourOn && !m.OverlayOpen) { if (m.HmiOpen) m.closeHMI(); ui.ovShow('pause'); }
+    if (m.TourOn || m.MenuOpen || m.HmiOpen || m.OverlayOpen) { m.hoverPrompt = null; this.marker.visible = false; if (m.HmiOpen && input.pressed('esc')) m.closeHMI(); return; }
     if (input.pressed('tour')) { m.startTour(false); return; }
     if (input.pressed('help')) m.showHelp = !m.showHelp;
     if (input.pressed('tab') && m.guided) m.showChecklist = !m.showChecklist;
@@ -1308,7 +1332,7 @@ const ui = {
       $('help').style.display = 'block'; $('hint').style.display = 'none';
       $('help').innerHTML = touch
         ? '<b>CONTROLES TÁCTILES</b><br>Izquierda: arrastrar para caminar · Derecha: arrastrar para mirar<br>USAR: palancas, perillas, tornillos, placas, puertas y HMI<br>＋ / －: ajustar el elemento apuntado<br>RUTA: recorrido de los estuches · ?: ocultar ayuda'
-        : `<b>CONTROLES</b><br>W A S D / flechas: caminar · Shift: correr<br>Ratón: mirar${input.lockOk ? '' : ' (clic y arrastre)'} · Clic derecho: zoom<br>E: usar (palancas, perillas, tornillos, placas, puertas, HMI)<br>Rueda del ratón o R / F: ajustar el elemento apuntado<br>${m.guided ? 'TAB: lista de cambio de formato · ' : ''}H: ocultar ayuda<br>Esc: liberar el cursor / cerrar el HMI<br>V: recorrido de los estuches (máquina en marcha)`;
+        : `<b>CONTROLES</b><br>W A S D / flechas: caminar · Shift: correr<br>Ratón: mirar${input.lockOk ? '' : ' (clic y arrastre)'} · Clic derecho: zoom<br>E: usar (palancas, perillas, tornillos, placas, puertas, HMI)<br>Rueda del ratón o R / F: ajustar el elemento apuntado<br>${m.guided ? 'TAB: lista de cambio de formato · ' : ''}H: ocultar ayuda<br>Esc: liberar el cursor / cerrar el HMI<br>V: recorrido de los estuches (máquina en marcha) · M: menú / pausa`;
     } else {
       $('help').style.display = 'none'; $('hint').style.display = 'block';
       $('hint').textContent = touch ? '? = ayuda' : (m.guided ? 'H = ayuda · TAB = lista de cambio de formato' : 'H = controles');
@@ -1364,8 +1388,40 @@ const TourSteps = [
   'Espera bajo la placa roja hasta que el siguiente fardo lo empuje', 'Túnel de termoencogido: el film se retrae sobre el fardo', 'Salida: fardo terminado',
 ];
 const INSTR = `<h3>OBJETIVO</h3>Cambiar la máquina de Acetaminofén a Ulgarin o Letisan y dejarla produciendo.
-<h3>CONTROLES</h3>W A S D: caminar · Ratón: mirar · Shift: correr · Clic derecho: zoom<br>E: usar (palancas, perillas, tornillos, placas, puertas y HMI)<br>Rueda del ratón o R / F: ajustar el elemento apuntado<br>Esc: soltar el cursor / cerrar el HMI · V: recorrido de los estuches<br>En celular o tableta: joystick a la izquierda, mirar a la derecha, botones USAR y ＋ / －.<br>Lectura <span class="ok">verde</span> = medida correcta · <span class="warn">ámbar</span> = fuera de medida
-<h3>PASOS DEL CAMBIO DE FORMATO</h3>1. HMI (consola delante de los rodillitos): PARAR y elegir el producto.<br>2. Abrir una puerta de protección (frontal o trasera).<br>3. Guías: aflojar las 2 palancas, ajustar el ancho y apretar.<br>4. Rodillitos: aflojar la palanca, ajustar la altura y apretar.<br>5. Estuches por fila: girar la perilla del tope (Acetaminofén 6 · Ulgarin 5 · Letisan 4).<br>6. Cepillo: aflojar la perilla negra, ponerlo a la altura de la pila y apretar.<br>7. Placa roja: aflojar el tornillo Allen, dejarla 6 mm sobre la pila y apretar.<br>8. Rodillo antes de la enfardadora: aflojar la perilla, ajustar la altura y apretar.<br>9. Placas de los empujadores 1 y 2: aflojar su tornillo, llevar la placa al carro, montar la del producto nuevo y apretar el tornillo.<br>10. Cerrar las puertas y pulsar ARRANCAR en el HMI.`;
+<h3>CONTROLES</h3>W A S D: caminar · Ratón: mirar · Shift: correr · Clic derecho: zoom<br>E: usar (palancas, perillas, tornillos, placas, puertas y HMI)<br>Rueda del ratón o R / F: ajustar el elemento apuntado<br>Esc: soltar el cursor / cerrar el HMI · V: recorrido de los estuches · M: menú / pausa<br>En celular o tableta: joystick a la izquierda, mirar a la derecha, botones USAR y ＋ / －.<br>Lectura <span class="ok">verde</span> = medida correcta · <span class="warn">ámbar</span> = fuera de medida
+<h3>PASOS DEL CAMBIO DE FORMATO</h3>1. HMI (consola delante de los rodillitos): PARAR y elegir el producto.<br>2. Abrir una puerta de protección (frontal o trasera).<br>3. Guías: aflojar las 2 palancas, ajustar el ancho y apretar.<br>4. Rodillitos: aflojar la palanca, ajustar la altura y apretar.<br>5. Estuches por fila: girar la perilla del tope (Acetaminofén 6 · Ulgarin 5 · Letisan 4).<br>6. Cepillo: aflojar la perilla negra, ponerlo a la altura de la pila y apretar.<br>7. Placa roja: aflojar el tornillo Allen, dejarla 6 mm sobre la pila y apretar.<br>8. Rodillo antes de la enfardadora: aflojar la perilla, ajustar la altura y apretar.<br>9. Placas de los empujadores 1 y 2: aflojar su tornillo, llevar la placa al carro, montar la del producto nuevo y apretar el tornillo.<br>10. Cerrar las puertas y pulsar ARRANCAR en el HMI.
+<h3>AL TERMINAR</h3>Al arrancar con el producto nuevo aparece la pantalla de «Cambio de formato completado» con su tiempo y su mejor marca. Desde ahí puede seguir viendo la máquina, ver el recorrido de los estuches, repetir o volver al menú. Para salir basta con cerrar la pestaña del navegador.`;
+
+const fmtT = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
+ui.ovShow = function (mode) {
+  const m = mach, done = mode === 'done';
+  m.OverlayOpen = true; this.ovMode = mode; input.release();
+  $('ovc').className = done ? '' : 'pause';
+  $('oCont').textContent = done ? 'Seguir viendo la máquina' : 'Continuar';
+  $('oTour').style.display = done ? '' : 'none';
+  $('oRep').textContent = done ? 'Repetir cambio de formato' : 'Reiniciar desde el principio';
+  if (done) {
+    const t = m.completedTime, key = 'f700-best-' + m.recipe.Code + (m.guided ? '-g' : '-f');
+    const prev = parseFloat(store.get(key)), rec = isNaN(prev) || t < prev;
+    if (rec) store.set(key, String(t));
+    $('ovh').textContent = '¡Cambio de formato completado!';
+    $('ovs').textContent = 'Acetaminofén → ' + m.recipe.Name + ' · modo ' + (m.guided ? 'con instrucciones' : 'sin instrucciones');
+    $('ovt').textContent = fmtT(t); $('ovt').style.display = '';
+    $('ovr').innerHTML = (rec ? '<span class="ok"><b>¡Nuevo mejor tiempo!</b></span>' : 'Mejor tiempo en este modo: <b>' + fmtT(prev) + '</b>')
+      + '<br>La máquina quedó produciendo ' + m.recipe.Name + ' (' + m.recipe.Units + ' estuches por fardo).'
+      + '<br>Para salir puede cerrar la pestaña del navegador: no se guarda nada más.';
+  } else {
+    $('ovh').textContent = 'Pausa';
+    $('ovs').textContent = 'Producto en el HMI: ' + m.recipe.Name + ' · modo ' + (m.guided ? 'con instrucciones' : 'sin instrucciones');
+    $('ovt').style.display = 'none';
+    $('ovr').innerHTML = 'Tiempo: <b>' + fmtT(m.completedTime >= 0 ? m.completedTime : now - m.startTime) + '</b>'
+      + '<br>"Reiniciar" deja la máquina otra vez ajustada para Acetaminofén.<br>Para salir del juego basta con cerrar la pestaña del navegador.';
+  }
+  $('ov').style.display = 'flex';
+};
+ui.ovHide = function () { mach.OverlayOpen = false; $('ov').style.display = 'none'; };
+function restart(auto) { try { sessionStorage.setItem('f700-auto', auto || ''); } catch (e) { } location.reload(); }
 
 function startGame(guided) {
   const m = mach;
@@ -1392,6 +1448,13 @@ $('bstart').onclick = () => { mach.startMachine(); ui.drawHMI(); };
 $('bstop').onclick = () => { mach.stopMachine(); ui.drawHMI(); };
 $('bclose').onclick = () => mach.closeHMI();
 $('tback').onclick = () => mach.stopTour();
+$('oCont').onclick = () => { ui.ovHide(); input.capture(true); };
+$('oTour').onclick = () => { ui.ovHide(); input.capture(true); mach.startTour(false); };
+$('oRep').onclick = () => restart(mach.guided ? 'g' : 'f');
+$('oMenu').onclick = () => restart('');
+$('mbtn').onclick = () => { if (mach.HmiOpen) mach.closeHMI(); if (mach.TourOn) mach.stopTour(); ui.ovShow('pause'); };
+addEventListener('keydown', e => { if (e.code === 'Escape' && mach.OverlayOpen && ui.ovMode === 'pause') { ui.ovHide(); } });
+(() => { let a = null; try { a = sessionStorage.getItem('f700-auto'); sessionStorage.removeItem('f700-auto'); } catch (e) { } if (a === 'g' || a === 'f') startGame(a === 'g'); })();
 addEventListener('keydown', e => { if (e.code === 'Escape' && mach.HmiOpen) mach.closeHMI(); });
 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -1419,6 +1482,8 @@ function loop(t) {
   }
   co.update();
   m.update();
+  if (m.endPending > 0) { m.endPending -= dt; if (m.endPending <= 0) { if (m.HmiOpen) m.closeHMI(); if (m.TourOn) m.stopTour(); ui.ovShow('done'); } }
+  $('mbtn').style.display = (m.MenuOpen || m.OverlayOpen) ? 'none' : 'block';
   for (const s of spinners) if (s.active()) for (const it of s.items) it.quaternion.multiply(qAxis([0, 1, 0], s.deg * dt));
   for (const b of belts) { const v = b.speed(); if (!v) continue; const L = b.x1 - b.x0; for (const s of b.slats) { s.position.x += v * dt; if (s.position.x > b.x1) s.position.x -= L; } }
   uiT -= dt;
