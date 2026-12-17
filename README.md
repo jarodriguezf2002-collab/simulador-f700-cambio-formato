@@ -6,26 +6,18 @@ placas de los empujadores 1 y 2 (un tornillo Allen cada una), placa dorada con g
 sellado, placa de espera y túnel. Productos: Acetaminofén, Ulgarin y Letisan.
 
 ## Jugar en línea
-Cuando GitHub Pages está activo, el juego queda en:
 **https://jarodriguezf2002-collab.github.io/simulador-f700-cambio-formato/**
-(funciona en Chrome, Edge o Firefox de computador; haga clic en el juego para controlar la vista).
+
+La versión en línea está en `web/index.html`: es el mismo simulador hecho para el navegador (three.js),
+sin necesidad de Unity. Funciona en Chrome, Edge o Firefox de computador (haga clic en el juego para
+controlar la vista) y también en celular o tableta con controles táctiles.
 
 ## Cómo se publica
-El flujo `.github/workflows/publicar-web.yml` publica el juego en GitHub Pages cada vez que hay cambios en `main`.
-Hay dos formas de alimentarlo:
+El flujo `.github/workflows/publicar-web.yml` publica la carpeta `web/` en GitHub Pages cada vez que hay
+cambios en `main` (en *Settings → Pages* la fuente debe ser **GitHub Actions**).
+Para cambiar el juego en línea basta con editar `web/index.html`.
 
-**A. Subiendo la versión web compilada en su Unity (sin configurar licencias)**
-1. Abra este proyecto en Unity 6 (6000.3.x).
-2. Menú **F700 → Generar versión web (WebGL)** (la primera vez Unity pedirá instalar el módulo *Web Build Support* desde Unity Hub).
-3. Suba el contenido de la carpeta `Build/WebGL` a la carpeta `web/` de este repositorio (debe quedar `web/index.html`).
-
-**B. Compilando automáticamente en GitHub (necesita su licencia de Unity)**
-En *Settings → Secrets and variables → Actions* cree los secretos:
-- `UNITY_EMAIL` y `UNITY_PASSWORD`: los de su cuenta de Unity.
-- `UNITY_LICENSE`: el contenido del archivo de licencia `Unity_lic.ulf`
-  (Windows: `C:\ProgramData\Unity\Unity_lic.ulf`).
-
-En ambos casos, en *Settings → Pages* la fuente debe ser **GitHub Actions**.
+El proyecto Unity (carpeta `Assets/`) sigue disponible para abrirlo en el editor.
 
 ## Jugar en el editor
 Abra el proyecto en Unity, espere a que se cree la escena `Assets/Scenes/F700_Simulacion.unity` y pulse **Play**.
