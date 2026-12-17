@@ -1,0 +1,92 @@
+# Compila el simulador para la web (WebGL) y lo publica en GitHub Pages.
+# - Si existe la carpeta web/ con index.html (versión web compilada en Unity), se publica tal cual.
+# - Si no, se compila con Unity en GitHub Actions (necesita los secretos UNITY_LICENSE, UNITY_EMAIL y UNITY_PASSWORD).
+name: Publicar versión web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAY_LICENCIA: ${{ secrets.UNITY_LICENSE != '' }}
+    outputs:
+      modo: ${{ steps.origen.outputs.modo }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Elegir origen de la versión web
+        id: origen
+        run: |
+          if [ -f web/index.html ]; then modo=web
+          elif [ "$HAY_LICENCIA" = "true" ]; then modo=unity
+          else modo=ninguno
+            echo "::notice::Aún no hay versión web: suba la carpeta web/ (compilada en Unity) o configure los secretos de Unity. Vea el README."
+          fi
+          echo "modo=$modo" >> "$GITHUB_OUTPUT"
+
+      - name: Liberar espacio en disco
+        if: steps.origen.outputs.modo == 'unity'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/cache@v4
+        if: steps.origen.outputs.modo == 'unity'
+        with:
+          path: Library
+          key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-WebGL-
+
+      - name: Compilar con Unity (WebGL)
+        if: steps.origen.outputs.modo == 'unity'
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          buildMethod: F700.EditorTools.F700Setup.BuildWebGLCI
+          versioning: None
+          allowDirtyBuild: true
+
+      - name: Preparar el sitio
+        if: steps.origen.outputs.modo != 'ninguno'
+        run: |
+          mkdir -p sitio
+          if [ "${{ steps.origen.outputs.modo }}" = "web" ]; then
+            cp -r web/. sitio/
+          else
+            sudo cp -r build/WebGL/. sitio/
+            sudo chown -R "$(id -u)":"$(id -g)" sitio
+          fi
+          ls -la sitio
+
+      - uses: actions/configure-pages@v5
+        if: steps.origen.outputs.modo != 'ninguno'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.origen.outputs.modo != 'ninguno'
+        with:
+          path: sitio
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.modo != 'ninguno'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4
